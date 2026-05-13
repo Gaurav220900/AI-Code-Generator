@@ -105,6 +105,14 @@ useEffect(() => {
       >
         Run
       </button>
+
+      <button
+      onClick={() =>
+        window.open(`http://localhost:5000/download/${jobId}`)
+      }
+      >
+        Download Project
+      </button>
      
       <div className="grid grid-cols-2 gap-4">
         <TaskList tasks={tasks} />

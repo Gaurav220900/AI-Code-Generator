@@ -1,93 +1,44 @@
 import { callLLM } from "../utils/llm.js";
+import { safeJSONParse } from "../utils/jsonParser.js";
 
-// 🔒 Safe JSON parser (VERY IMPORTANT)
-function safeParse(response) {
-  try {
-    return JSON.parse(response);
-  } catch (err) {
-    const match = response.match(/\{[\s\S]*\}/);
-    if (match) {
-      try {
-        return JSON.parse(match[0]);
-      } catch (e) {
-        throw new Error("Invalid JSON from LLM");
-      }
-    }
-    throw new Error("No valid JSON found in LLM response");
-  }
-}
 
 export async function executeTask(task, context) {
   const prompt = `
-You are a senior full-stack software engineer.
+You are a senior developer.
 
-Your job is to IMPLEMENT the given task by generating REAL WORKING CODE.
+Execute this task by generating actual code.
 
-STRICT RULES:
-- Do NOT explain anything
-- Do NOT give steps
-- ONLY return valid JSON
-- JSON MUST follow this structure EXACTLY:
+Return ONLY JSON:
 
 {
   "files": [
     {
       "path": "string",
-      "content": "full code"
+      "content": "string"
     }
-  ]
+  ],
+  "commands": ["string"]
 }
 
-- Generate COMPLETE code (no placeholders like "// TODO")
-- Follow the given tech stack strictly
-- Use proper folder structure (e.g., backend/controllers/, frontend/components/)
-- Code should be production-ready and runnable
+Rules:
+- Follow the tech stack strictly
+- Generate production-ready code
+- Do not explain anything
 
-----------------------
+Task: ${task.title}
+Description: ${task.description}
 
-TASK:
-${task.title}
-
-DESCRIPTION:
-${task.description}
-
-TECH STACK:
+Tech Stack:
 Frontend: ${context.frontend}
 Backend: ${context.backend}
 Database: ${context.database}
-
-----------------------
-
-Return ONLY JSON. No extra text.
 `;
 
-  const rawOutput = await callLLM(prompt);
-
-  console.log("🔍 RAW LLM OUTPUT:\n", rawOutput);
-
-  let parsedOutput;
-
-  try {
-    parsedOutput = safeParse(rawOutput);
-  } catch (err) {
-    console.error("❌ JSON Parsing Failed. Raw output:", rawOutput);
-    throw err;
-  }
-
-  // 🛡️ Validation layer
-  if (!parsedOutput.files || !Array.isArray(parsedOutput.files)) {
-    throw new Error("Invalid LLM response: 'files' array missing");
-  }
-
-  parsedOutput.files.forEach((file, index) => {
-    if (!file.path || !file.content) {
-      throw new Error(`Invalid file format at index ${index}`);
-    }
-  });
+  const output = await callLLM(prompt);
 
   return {
     ...task,
-    output: parsedOutput,
-    status: "done",
+    output: safeJSONParse(output),
+    status: "in-progress",
   };
 }
